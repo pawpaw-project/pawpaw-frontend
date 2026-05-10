@@ -74,20 +74,22 @@ export default function ChatPage() {
               </div>
             )}
             {chatRooms.map((room) => (
-              <button
+              <Button
                 key={room.id}
+                type="button"
+                variant="ghost"
                 onClick={() => handleSelectRoom(room)}
-                className={`w-full p-4 flex items-center gap-3 hover:bg-purple-50 transition-colors border-b border-gray-50 text-left ${
+                className={`h-auto w-full justify-start rounded-none border-b border-gray-50 p-4 font-normal hover:bg-purple-50 ${
                   selectedRoom?.id === room.id ? 'bg-purple-50' : ''
                 }`}
               >
                 <div className="text-3xl">🐾</div>
-                <div className="flex-1">
+                <div className="flex-1 text-left">
                   <h3 className="font-semibold text-gray-800">
                     {room.requesterNickname} - {room.receiverNickname}
                   </h3>
                 </div>
-              </button>
+              </Button>
             ))}
           </div>
         </div>
