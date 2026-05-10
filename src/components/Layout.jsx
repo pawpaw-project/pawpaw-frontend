@@ -1,6 +1,7 @@
 import { Outlet, Link, useLocation, useNavigate } from "react-router";
 import { Home, PawPrint, Footprints, Hospital, MessageCircle } from "lucide-react";
 import useAuthStore from "../store/authStore";
+import { Button } from "./ui/button";
 
 export function Layout() {
   const location = useLocation();
@@ -34,12 +35,13 @@ export function Layout() {
             </h1>
           </Link>
           
-          <button
+          <Button
+            type="button"
             onClick={handleLogout}
-            className="px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-full hover:from-purple-700 hover:to-indigo-700 hover:shadow-lg transition-all"
+            className="rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-2 text-white hover:from-purple-700 hover:to-indigo-700 hover:shadow-lg"
           >
             로그아웃
-          </button>
+          </Button>
         </div>
       </header>
 

@@ -18,7 +18,7 @@ export default function PostListPage() {
         <h1 className="text-3xl font-bold text-gray-800">커뮤니티</h1>
         <Button 
           onClick={() => navigate('/posts/new')}
-          className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-full shadow-md hover:shadow-lg transition-all"
+          className="cursor-pointer bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-full shadow-md hover:shadow-lg transition-all"
         >
           <Plus className="w-5 h-5 mr-2" />
           글쓰기
