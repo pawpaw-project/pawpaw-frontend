@@ -1,13 +1,75 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import axios from '../../api/axios';
+import useAuthStore from '../../store/authStore';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { ArrowLeft, Heart, MessageCircle } from 'lucide-react';
 
+/** 서버가 내려주는 좋아요 플래그 필드명이 다를 때 대비 */
+const LIKE_FLAG_KEYS = ['liked', 'isLiked', 'likedByMe', 'is_liked'];
+
+function readLikedFlag(entity) {
+  if (!entity || typeof entity !== 'object') return { value: false, explicit: false };
+  for (const key of LIKE_FLAG_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(entity, key)) continue;
+    const raw = entity[key];
+    if (raw === undefined || raw === null) continue;
+    const value =
+      typeof raw === 'boolean'
+        ? raw
+        : raw === 1 || raw === '1' || raw === 'true' || raw === true;
+    return { value, explicit: true };
+  }
+  return { value: false, explicit: false };
+}
+
+/** { post, liked } 형태 응답과 평면 응답 모두 처리 */
+function normalizePostFetchPayload(resData) {
+  if (!resData || typeof resData !== 'object') {
+    return { post: resData, likedMeta: readLikedFlag(null) };
+  }
+  if (resData.post && typeof resData.post === 'object') {
+    const outer = readLikedFlag(resData);
+    const inner = readLikedFlag(resData.post);
+    const explicit = outer.explicit || inner.explicit;
+    const value = outer.explicit ? outer.value : inner.value;
+    return { post: resData.post, likedMeta: { value, explicit } };
+  }
+  return { post: resData, likedMeta: readLikedFlag(resData) };
+}
+
+function postLikeStorageKey(userId, id) {
+  return `pawpaw:postLiked:${userId}:${id}`;
+}
+
+function readStoredLiked(userId, id) {
+  if (userId == null || userId === '' || !id) return undefined;
+  const raw = localStorage.getItem(postLikeStorageKey(userId, id));
+  if (raw === null) return undefined;
+  return raw === '1';
+}
+
+function writeStoredLiked(userId, id, liked) {
+  if (userId == null || userId === '' || !id) return;
+  localStorage.setItem(postLikeStorageKey(userId, id), liked ? '1' : '0');
+}
+
+/**
+ * POST /api/posts/{postId}/likes — Spring toggleLike와 동일한 문자열 계약
+ * liked ? "좋아요" : "좋아요 취소"
+ */
+function parseLikeToggleResponse(data) {
+  const text = typeof data === 'string' ? data.trim() : data;
+  if (text === '좋아요') return 'like';
+  if (text === '좋아요 취소') return 'unlike';
+  return null;
+}
+
 export default function PostDetailPage() {
   const { postId } = useParams();
   const navigate = useNavigate();
+  const userId = useAuthStore((s) => s.userId);
   const [post, setPost] = useState(null);
   const [comments, setComments] = useState([]);
   const [content, setContent] = useState('');
@@ -16,20 +78,38 @@ export default function PostDetailPage() {
 
   useEffect(() => {
     axios.get(`/api/posts/${postId}`).then((res) => {
-      setPost(res.data);
-      setLikeCount(res.data.likeCount);
+      const { post: payload, likedMeta } = normalizePostFetchPayload(res.data);
+      setPost(payload);
+      setLikeCount(payload?.likeCount ?? 0);
+
+      let nextLiked = likedMeta.value;
+      if (!likedMeta.explicit) {
+        const cached = readStoredLiked(userId, postId);
+        nextLiked = cached !== undefined ? cached : false;
+      } else {
+        writeStoredLiked(userId, postId, likedMeta.value);
+      }
+      setLiked(nextLiked);
     });
     axios.get(`/api/posts/${postId}/comments`).then((res) => setComments(res.data));
-  }, [postId]);
+  }, [postId, userId]);
 
   const handleLike = async () => {
     const res = await axios.post(`/api/posts/${postId}/likes`);
-    if (res.data === '좋아요') {
+    const action = parseLikeToggleResponse(res.data);
+    if (action === 'like') {
       setLikeCount((prev) => prev + 1);
       setLiked(true);
-    } else {
-      setLikeCount((prev) => prev - 1);
+      writeStoredLiked(userId, postId, true);
+    } else if (action === 'unlike') {
+      setLikeCount((prev) => Math.max(0, prev - 1));
       setLiked(false);
+      writeStoredLiked(userId, postId, false);
+    } else {
+      const next = !liked;
+      writeStoredLiked(userId, postId, next);
+      setLiked(next);
+      setLikeCount((c) => (next ? c + 1 : Math.max(0, c - 1)));
     }
   };
 
